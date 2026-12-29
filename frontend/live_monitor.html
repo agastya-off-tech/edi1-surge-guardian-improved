@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EDI-1 Live Surge Monitor</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: #0b1120; color: #e2e8f0; margin: 0; padding: 20px; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #1e293b; padding-bottom: 12px; }
+  h1 { margin: 0; font-size: 20px; color: #f8fafc; }
+  .sub { color: #94a3b8; font-size: 12.5px; margin-top: 3px; }
+  .pill { font-size: 12px; padding: 5px 12px; border-radius: 999px; background: #1e293b; border: 1px solid #334155; color: #38bdf8; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .grid2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .card { background: #111c33; border: 1px solid #243452; border-radius: 10px; padding: 14px 16px; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; font-weight: 600; }
+  .val { font-size: 28px; font-weight: 700; margin-top: 4px; color: #f8fafc; }
+  .meta { font-size: 12px; color: #94a3b8; margin-top: 5px; }
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; margin-top: 7px; }
+  .ok { background: #064e3b; color: #6ee7b7; }
+  .flash { background: #1e3a8a; color: #93c5fd; }
+  .warn { background: #78350f; color: #fcd34d; }
+  .danger { background: #7f1d1d; color: #fca5a5; }
+  .bar-row { margin: 9px 0; }
+  .bar-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+  .bar-bg { background: #090f1d; height: 10px; border-radius: 6px; overflow: hidden; border: 1px solid #1e293b; }
+  .bar-fill { height: 100%; background: #38bdf8; transition: width 0.35s ease; }
+  .bar-fill.red { background: #f87171; }
+  .bar-fill.green { background: #34d399; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #1e293b; }
+  th { color: #94a3b8; font-weight: 600; }
+  canvas { width: 100%; height: 130px; display: block; margin-top: 8px; background: #090f1d; border-radius: 8px; border: 1px solid #1e293b; }
+  .prob-row { display: flex; gap: 10px; margin-top: 10px; }
+  .prob-box { flex: 1; background: #090f1d; border: 1px solid #1e293b; border-radius: 8px; padding: 8px; text-align: center; }
+  .prob-box .p-lbl { font-size: 11px; color: #94a3b8; }
+  .prob-box .p-val { font-size: 16px; font-weight: 700; margin-top: 2px; }
+  a { color: #38bdf8; text-decoration: none; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>EDI-1 Intelligent Traffic Surge Detection &amp; Adaptive Response</h1>
+      <div class="sub">Live 5s Sliding-Window Telemetry | Polling <code>/metrics/latest</code> &amp; <code>/metrics/benchmark</code> every 1.2s | <a href="/docs" target="_blank">Open FastAPI Swagger (/docs)</a></div>
+    </div>
+    <div class="pill">Last Update: <span id="ts">--:--:--</span></div>
+  </div>
+
+  <div class="grid4">
+    <div class="card">
+      <div class="label">Live Window RPS</div>
+      <div class="val" id="rps">0.0</div>
+      <div class="meta">Window requests: <span id="rc">0</span> | Total logged: <span id="tot">0</span></div>
+    </div>
+    <div class="card">
+      <div class="label">Adaptive ML Classification</div>
+      <div class="val" id="pred">Normal</div>
+      <div id="action-badge" class="badge ok">ALLOW</div>
+    </div>
+    <div class="card">
+      <div class="label">Static 120 RPS Indicator</div>
+      <div class="val" id="static-dec">ALLOW</div>
+      <div id="static-note" class="badge ok">Below 120 RPS</div>
+    </div>
+    <div class="card">
+      <div class="label">Flash Crowds Saved by ML</div>
+      <div class="val" id="saved">0</div>
+      <div class="meta">Static False Blocks: <span id="fp">0</span> | DDoS Caught: <span id="ddos-c">0</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 14px;">
+    <div class="label">Real-Time RPS Timeline (Dashed Red Line = Static 120 RPS Cutoff)</div>
+    <canvas id="rpsChart" width="900" height="130"></canvas>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="label">Live Behavioral Feature Vector (6 Features)</div>
+      <div id="features"></div>
+    </div>
+    <div class="card">
+      <div class="label">Top-3 Local TreeSHAP Feature Attributions</div>
+      <table>
+        <thead><tr><th>Feature</th><th>Window Value</th><th>SHAP Impact</th></tr></thead>
+        <tbody id="shap-body"><tr><td colspan="3" style="color:#94a3b8;">Waiting for traffic...</td></tr></tbody>
+      </table>
+      <div class="label" style="margin-top:14px;">Calibrated Class Probabilities</div>
+      <div class="prob-row">
+        <div class="prob-box"><div class="p-lbl">Normal</div><div class="p-val" id="p-norm" style="color:#6ee7b7;">--</div></div>
+        <div class="prob-box"><div class="p-lbl">Flash Crowd</div><div class="p-val" id="p-flash" style="color:#93c5fd;">--</div></div>
+        <div class="prob-box"><div class="p-lbl">DDoS Attack</div><div class="p-val" id="p-ddos" style="color:#fca5a5;">--</div></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const FEAT_MAX = { rps: 240, ip_entropy: 10, url_entropy: 3, iat_cv: 4, max_ip_share: 0.4, error_rate: 0.4 };
+const rpsHistory = Array(45).fill(0);
+
+function clsForPred(p) {
+  if (p === "Flash_Crowd") return "flash";
+  if (p === "DDoS" || p === "DDoS_Attack") return "danger";
+  return "ok";
+}
+
+function drawChart() {
+  const c = document.getElementById("rpsChart");
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const maxY = Math.max(220, ...rpsHistory) * 1.1;
+  // Static 120 RPS cutoff line
+  const y120 = h - (120 / maxY) * (h - 16) - 8;
+  ctx.save();
+  ctx.strokeStyle = "#f87171";
+  ctx.setLineDash([6, 5]);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, y120);
+  ctx.lineTo(w, y120);
+  ctx.stroke();
+  ctx.fillStyle = "#fca5a5";
+  ctx.font = "11px Segoe UI";
+  ctx.fillText("Static 120 RPS Cutoff", 8, y120 - 5);
+  ctx.restore();
+
+  // RPS line
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  rpsHistory.forEach((v, i) => {
+    const x = (i / (rpsHistory.length - 1)) * w;
+    const y = h - (v / maxY) * (h - 16) - 8;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+}
+
+async function tick() {
+  try {
+    const [m, b] = await Promise.all([
+      fetch("/metrics/latest").then(r => r.json()),
+      fetch("/metrics/benchmark").then(r => r.json())
+    ]);
+    const rpsVal = Number(m.rps || 0);
+    rpsHistory.push(rpsVal);
+    if (rpsHistory.length > 45) rpsHistory.shift();
+    drawChart();
+
+    document.getElementById("ts").textContent = m.timestamp || "--";
+    document.getElementById("rps").textContent = rpsVal.toFixed(1);
+    document.getElementById("rc").textContent = m.request_count ?? 0;
+    document.getElementById("tot").textContent = m.total_requests_logged ?? 0;
+    document.getElementById("pred").textContent = m.prediction || "Normal";
+
+    const ab = document.getElementById("action-badge");
+    ab.textContent = m.recommended_action || "ALLOW";
+    ab.className = "badge " + (m.recommended_action === "MONITOR_AND_LOG" ? "warn" : clsForPred(m.prediction));
+
+    const st = m.fixed_threshold || {};
+    document.getElementById("static-dec").textContent = st.decision || "ALLOW";
+    const sn = document.getElementById("static-note");
+    if (st.alert && m.prediction === "Flash_Crowd") {
+      sn.textContent = "FALSE BLOCK ON FLASH CROWD! (" + (st.est_dropped_pct ?? "") + "% dropped)";
+      sn.className = "badge danger";
+    } else if (st.alert) {
+      sn.textContent = "Tripped (>=120 RPS)";
+      sn.className = "badge warn";
+    } else {
+      sn.textContent = "Below 120 RPS";
+      sn.className = "badge ok";
+    }
+
+    const lc = b.live_comparison || {};
+    document.getElementById("saved").textContent = lc.ml_flash_crowds_preserved ?? 0;
+    document.getElementById("fp").textContent = lc.static_flash_crowds_false_blocked ?? 0;
+    document.getElementById("ddos-c").textContent = lc.ml_ddos_detected ?? 0;
+
+    let fhtml = "";
+    for (const [k, maxv] of Object.entries(FEAT_MAX)) {
+      const v = Number(m[k] || 0);
+      const pct = Math.min(100, Math.max(0, (v / maxv) * 100));
+      const color = (k === "max_ip_share" || k === "error_rate") ? "red" : (k === "ip_entropy" || k === "url_entropy" ? "green" : "");
+      fhtml += `<div class="bar-row"><div class="bar-head"><span>${k}</span><span>${v.toFixed(3)}</span></div><div class="bar-bg"><div class="bar-fill ${color}" style="width:${pct}%"></div></div></div>`;
+    }
+    document.getElementById("features").innerHTML = fhtml;
+
+    const reasons = m.top_reasons || [];
+    document.getElementById("shap-body").innerHTML = reasons.length
+      ? reasons.map(r => `<tr><td>${r.feature}</td><td>${Number(r.value).toFixed(3)}</td><td>${r.contribution}</td></tr>`).join("")
+      : `<tr><td colspan="3" style="color:#94a3b8;">Waiting for traffic...</td></tr>`;
+
+    document.getElementById("p-norm").textContent = (Number(m.normal_prob || 0) * 100).toFixed(1) + "%";
+    document.getElementById("p-flash").textContent = (Number(m.flash_prob || 0) * 100).toFixed(1) + "%";
+    document.getElementById("p-ddos").textContent = (Number(m.ddos_prob || 0) * 100).toFixed(1) + "%";
+  } catch (e) {}
+}
+
+drawChart();
+tick();
+setInterval(tick, 1200);
+</script>
+</body>
+</html>

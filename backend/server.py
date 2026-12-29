@@ -213,3 +213,14 @@ async def get_recent_logs():
     with events_lock:
         return list(live_logs)[-15:][::-1]
 
+
+
+from fastapi.responses import FileResponse, RedirectResponse
+
+@app.get("/", include_in_schema=False)
+async def root_redirect():
+    return RedirectResponse(url="/ui")
+
+@app.get("/ui", include_in_schema=False)
+async def live_ui():
+    return FileResponse(os.path.join("frontend", "live_monitor.html"))

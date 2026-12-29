@@ -153,7 +153,10 @@ def get_top_reasons(features, predicted_label):
 
         import shap
 
-        explainer = shap.TreeExplainer(forest)
+        global _CACHED_EXPLAINER
+        if '_CACHED_EXPLAINER' not in globals() or _CACHED_EXPLAINER is None:
+            _CACHED_EXPLAINER = shap.TreeExplainer(forest)
+        explainer = _CACHED_EXPLAINER
         shap_values = explainer.shap_values(row)
 
         class_index = list(
