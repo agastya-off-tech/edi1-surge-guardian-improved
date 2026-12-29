@@ -1,0 +1,16 @@
+﻿[project]
+name = "edi1-surge-guardian"
+version = "1.0.0"
+description = "Intelligent Traffic Surge Detection and Adaptive Response to Flash Crowds and DDoS Attacks"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "requests>=2.32.0",
+    "pandas>=2.2.0",
+    "numpy>=1.26.0",
+    "scikit-learn>=1.5.0",
+    "joblib>=1.4.0",
+    "matplotlib>=3.9.0",
+    "shap>=0.46.0",
+]

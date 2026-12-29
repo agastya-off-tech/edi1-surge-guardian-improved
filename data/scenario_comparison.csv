@@ -1,0 +1,4 @@
+scenario,rps,ip_entropy,url_entropy,iat_cv,max_ip_share,error_rate,request_count,prediction,recommended_action,static_decision
+Normal,25.0,5.3144,2.5364,2.1881,0.032,0.0,125,Normal,ALLOW,ALLOW
+Flash_Crowd,160.0,9.6439,2.5796,3.6651,0.0013,0.0,800,Flash_Crowd,SCALE_AND_CACHE,BLOCK_EXCESS
+DDoS_Attack,179.2,3.0,0.3582,0.0463,0.125,0.0,896,DDoS,RATE_LIMIT_AND_BLOCK_TOP_IPS,BLOCK_EXCESS

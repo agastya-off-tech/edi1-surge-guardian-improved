@@ -1,0 +1,3 @@
+System,Attack_vs_Benign_Acc_%,Flash_Crowd_FPR_%,Flash_Crowd_Saved_%,DDoS_Detection_Rate_%
+Fixed Threshold (200 RPS),66.17,76.5,23.5,75.0
+Adaptive ML (Random Forest),100.0,0.0,100.0,100.0

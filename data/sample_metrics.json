@@ -1,0 +1,20 @@
+{
+  "timestamp": "21:10:05",
+  "total_requests_logged": 1240,
+  "rps": 248.0,
+  "ip_entropy": 7.62,
+  "url_entropy": 2.34,
+  "iat_cv": 0.91,
+  "max_ip_share": 0.012,
+  "error_rate": 0.0,
+  "prediction": "Flash_Crowd",
+  "flash_prob": 0.89,
+  "ddos_prob": 0.09,
+  "recommended_action": "AUTO-SCALE (+2 Workers) | Firewall: OPEN",
+  "fixed_threshold": {
+    "threshold": 200.0,
+    "alert": true,
+    "decision": "BLOCK_EXCESS",
+    "est_dropped_pct": 19.4
+  }
+}
